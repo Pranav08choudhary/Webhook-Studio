@@ -1,553 +1,1207 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Webhook Inspector & Generator</title>
-  <style>
-    :root {
-      --bg: #0b0f19;
-      --card-bg: #111827;
-      --card-hover: #1f2937;
-      --border: #374151;
-      --text: #f3f4f6;
-      --text-muted: #9ca3af;
-      --accent: #38bdf8;
-      --accent-dim: rgba(56, 189, 248, 0.15);
-      --green: #22c55e;
-      --green-dim: rgba(34, 197, 94, 0.15);
-      --red: #ef4444;
-      --red-dim: rgba(239, 68, 68, 0.15);
-      --purple: #a855f7;
-      --purple-dim: rgba(168, 85, 247, 0.15);
-      --yellow: #eab308;
-      --yellow-dim: rgba(234, 179, 8, 0.15);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; }
-    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    
-    header { background: var(--card-bg); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-    .logo-container { display: flex; align-items: center; gap: 12px; }
-    .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--accent), var(--purple)); border-radius: 8px; display: grid; place-items: center; font-weight: bold; font-size: 18px; color: white; }
-    h1 { font-size: 18px; font-weight: 600; }
-    .status-badge { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--green); background: var(--green-dim); padding: 4px 10px; border-radius: 9999px; font-weight: 500; }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.9); } }
-
-    .nav-tabs { display: flex; background: #000; padding: 3px; border-radius: 8px; border: 1px solid var(--border); gap: 4px; }
-    .nav-tab { padding: 6px 14px; font-size: 13px; font-weight: 600; color: var(--text-muted); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 6px; }
-    .nav-tab.active { background: #1f2937; color: var(--text); }
-    .nav-tab:hover:not(.active) { color: var(--text); }
-
-    .url-bar-container { display: flex; align-items: center; gap: 8px; background: #000; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; flex: 1; max-width: 520px; }
-    .https-tag { font-size: 11px; color: var(--green); background: var(--green-dim); padding: 2px 6px; border-radius: 4px; font-weight: 700; display: flex; align-items: center; gap: 3px; }
-    .url-label { font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; }
-    .url-text { font-family: monospace; font-size: 13px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    
-    .btn { background: var(--card-hover); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s; }
-    .btn:hover { background: #374151; border-color: #4b5563; }
-    .btn-primary { background: #0284c7; border-color: #0369a1; color: white; font-weight: 600; }
-    .btn-primary:hover { background: #0369a1; }
-    .btn-success { background: #15803d; border-color: #166534; color: white; font-weight: 600; }
-    .btn-success:hover { background: #166534; }
-    .btn-danger { color: #f87171; }
-    .btn-danger:hover { background: var(--red-dim); border-color: var(--red); }
-    .btn-copy { padding: 4px 10px; font-size: 12px; }
-
-    .tab-content { display: none; flex: 1; overflow: hidden; }
-    .tab-content.active { display: flex; }
-
-    .sidebar { width: 360px; border-right: 1px solid var(--border); background: var(--card-bg); display: flex; flex-direction: column; }
-    .sidebar-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); }
-    .request-list { overflow-y: auto; flex: 1; list-style: none; }
-    .request-item { padding: 14px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: all 0.15s; position: relative; }
-    .request-item:hover { background: var(--card-hover); }
-    .request-item.active { background: #1e293b; border-left: 3px solid var(--accent); }
-    .request-item.flash-new { animation: highlight-new 1.2s ease-out; }
-    @keyframes highlight-new { 0% { background: rgba(56, 189, 248, 0.35); } 100% { background: transparent; } }
-
-    .item-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .method-badge { font-family: monospace; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
-    .method-POST { background: #047857; color: #a7f3d0; }
-    .method-GET { background: #1d4ed8; color: #bfdbfe; }
-    .method-PUT { background: #b45309; color: #fde68a; }
-    .method-DELETE { background: #b91c1c; color: #fecaca; }
-    .status-code { font-family: monospace; font-size: 12px; color: var(--green); font-weight: 600; }
-    .status-code.error { color: var(--red); }
-    .item-path { font-family: monospace; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px; }
-    .item-footer { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); }
-    .auth-pill { background: var(--purple-dim); color: #d8b4fe; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
-
-    .content-area { flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 24px; }
-    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); text-align: center; gap: 12px; }
-    .empty-state-icon { font-size: 48px; opacity: 0.6; }
-    
-    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow: hidden; }
-    .card-header { padding: 12px 18px; background: #182234; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
-    .card-body { padding: 16px 18px; }
-
-    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
-    .meta-box { background: #0b0f19; padding: 12px; border-radius: 6px; border: 1px solid #1f2937; }
-    .meta-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; font-weight: 600; }
-    .meta-val { font-family: monospace; font-size: 14px; font-weight: 600; color: var(--accent); word-break: break-all; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; padding: 8px 12px; color: var(--text-muted); font-weight: 600; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
-    td { padding: 8px 12px; border-bottom: 1px solid #1f2937; font-family: monospace; }
-    td.key { color: #38bdf8; width: 30%; word-break: break-all; }
-    td.value { color: #cbd5e1; word-break: break-all; }
-
-    pre { background: #000; padding: 16px; border-radius: 6px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; color: #a5f3fc; overflow-x: auto; white-space: pre-wrap; word-break: break-all; border: 1px solid #1e293b; max-height: 400px; }
-
-    .generator-container { display: grid; grid-template-columns: 1fr 1.2fr; gap: 24px; padding: 24px; width: 100%; overflow-y: auto; }
-    .form-group { margin-bottom: 16px; }
-    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
-    .form-control { width: 100%; background: #0b0f19; border: 1px solid var(--border); border-radius: 6px; padding: 9px 12px; color: var(--text); font-size: 13px; font-family: inherit; transition: border-color 0.15s; }
-    .form-control:focus { outline: none; border-color: var(--accent); }
-    select.form-control { cursor: pointer; }
-    textarea.form-control { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; resize: vertical; min-height: 240px; }
-    
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .provider-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .provider-pill { padding: 6px 12px; background: #1f2937; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--text-muted); transition: all 0.15s; }
-    .provider-pill:hover, .provider-pill.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
-
-    .live-target-preview { background: #000; border: 1px dashed var(--border); border-radius: 6px; padding: 8px 12px; font-family: monospace; font-size: 12px; color: var(--accent); display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
-
-    .toast { position: fixed; bottom: 20px; right: 20px; background: #0284c7; color: white; padding: 10px 18px; border-radius: 6px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); opacity: 0; transform: translateY(10px); transition: all 0.2s; pointer-events: none; z-index: 1000; }
-    .toast.show { opacity: 1; transform: translateY(0); }
-  </style>
-</head>
-<body>
-
-  <header>
-    <div class="logo-container">
-      <div class="logo-icon">⚡</div>
-      <div>
-        <h1>Webhook Studio</h1>
-      </div>
-      <div class="status-badge">
-        <span class="status-dot"></span>
-        <span id="connection-status">Live</span>
-      </div>
-    </div>
-
-    <div class="nav-tabs">
-      <button class="nav-tab active" id="tab-btn-inspector" onclick="switchTab('inspector')">
-        📡 Inspector (<span id="tab-count">0</span>)
-      </button>
-      <button class="nav-tab" id="tab-btn-generator" onclick="switchTab('generator')">
-        🛠️ Webhook Generator
-      </button>
-    </div>
-
-    <div class="url-bar-container">
-      <span class="https-tag">🔒 HTTPS</span>
-      <span class="url-text" id="endpoint-url">https://...</span>
-      <button class="btn btn-copy" onclick="copyWebhookUrl()">Copy</button>
-    </div>
-
-    <div style="display: flex; gap: 8px;">
-      <button class="btn btn-danger" onclick="clearRequests()">Clear All</button>
-    </div>
-  </header>
-
-  <div class="tab-content active" id="tab-inspector">
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <span>Captured Requests (<span id="req-count">0</span>)</span>
-        <span style="font-size: 11px; color: var(--green);">● Real-Time Live</span>
-      </div>
-      <ul class="request-list" id="request-list"></ul>
-    </aside>
-
-    <main class="content-area" id="content-area">
-      <div class="empty-state" id="empty-state">
-        <div class="empty-state-icon">📡</div>
-        <h2>Waiting for incoming webhooks...</h2>
-        <p>Send an <strong>HTTPS POST</strong> request to your webhook URL or switch to the <strong>Webhook Generator</strong> tab to craft and dispatch test payloads.</p>
-        <button class="btn btn-primary" style="margin-top: 12px;" onclick="switchTab('generator')">Open Webhook Generator</button>
-      </div>
-
-      <div id="detail-view" style="display: none;">
-        <div class="card">
-          <div class="card-header">
-            <span>Request Overview</span>
-            <span id="detail-timestamp" style="font-weight: normal; color: var(--text-muted); font-size: 12px;"></span>
-          </div>
-          <div class="card-body">
-            <div class="meta-grid">
-              <div class="meta-box">
-                <div class="meta-label">Method & Path</div>
-                <div class="meta-val" id="detail-method-path">POST /webhook</div>
-              </div>
-              <div class="meta-box">
-                <div class="meta-label">Status Returned</div>
-                <div class="meta-val" id="detail-status" style="color: var(--green);">200 OK</div>
-              </div>
-              <div class="meta-box">
-                <div class="meta-label">Auth Detected</div>
-                <div class="meta-val" id="detail-auth" style="color: var(--purple);">None</div>
-              </div>
-              <div class="meta-box">
-                <div class="meta-label">HMAC Verification</div>
-                <div class="meta-val" id="detail-hmac">N/A</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card" id="card-query" style="display: none;">
-          <div class="card-header">
-            <span>Query Parameters</span>
-          </div>
-          <div class="card-body" style="padding: 0;">
-            <table id="table-query">
-              <thead><tr><th>Param</th><th>Value</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span>Body Payload</span>
-            <div>
-              <button class="btn btn-copy" onclick="copyBody()">Copy Body</button>
-              <button class="btn btn-copy" onclick="copyCurl()">Copy as cURL (HTTPS)</button>
-            </div>
-          </div>
-          <div class="card-body">
-            <pre id="detail-body">(empty)</pre>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span>HTTP Headers</span>
-            <button class="btn btn-copy" onclick="copyHeaders()">Copy Headers</button>
-          </div>
-          <div class="card-body" style="padding: 0;">
-            <table id="table-headers">
-              <thead><tr><th>Header</th><th>Value</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <div class="tab-content" id="tab-generator">
-    <div class="generator-container">
-      <div>
-        <div class="card">
-          <div class="card-header">
-            <span>🎯 1. Select Webhook Provider Template</span>
-          </div>
-          <div class="card-body">
-            <div class="provider-badges" id="provider-buttons">
-              <button class="provider-pill active" onclick="loadTemplate('stripe')">Stripe</button>
-              <button class="provider-pill" onclick="loadTemplate('github')">GitHub</button>
-              <button class="provider-pill" onclick="loadTemplate('shopify')">Shopify</button>
-              <button class="provider-pill" onclick="loadTemplate('razorpay')">Razorpay</button>
-              <button class="provider-pill" onclick="loadTemplate('clerk')">Clerk / Auth</button>
-              <button class="provider-pill" onclick="loadTemplate('slack')">Slack</button>
-              <button class="provider-pill" onclick="loadTemplate('twilio')">Twilio</button>
-              <button class="provider-pill" onclick="loadTemplate('custom')">Custom JSON</button>
-            </div>
-
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">HTTP Method</label>
-                <select class="form-control" id="gen-method">
-                  <option value="POST">POST</option>
-                  <option value="PUT">PUT</option>
-                  <option value="PATCH">PATCH</option>
-                  <option value="GET">GET</option>
-                  <option value="DELETE">DELETE</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Target Path</label>
-                <input type="text" class="form-control" id="gen-path" value="/webhook" placeholder="/webhook" oninput="updateUrlPreview()">
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span>⚡ 2. Response Simulation (Status Code & Delay)</span>
-          </div>
-          <div class="card-body">
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">Simulate Response Status</label>
-                <select class="form-control" id="gen-status-select" onchange="handleStatusChange()">
-                  <option value="200" selected>200 OK (Default Success)</option>
-                  <option value="201">201 Created</option>
-                  <option value="202">202 Accepted</option>
-                  <option value="204">204 No Content</option>
-                  <option value="400">400 Bad Request (Validation Error)</option>
-                  <option value="401">401 Unauthorized (Auth Failed)</option>
-                  <option value="403">403 Forbidden</option>
-                  <option value="404">404 Not Found</option>
-                  <option value="422">422 Unprocessable Entity</option>
-                  <option value="429">429 Too Many Requests (Rate Limit)</option>
-                  <option value="500">500 Internal Server Error (Crash)</option>
-                  <option value="502">502 Bad Gateway</option>
-                  <option value="503">503 Service Unavailable</option>
-                  <option value="504">504 Gateway Timeout</option>
-                  <option value="custom">Custom Status Code...</option>
-                </select>
-                <input type="number" class="form-control" id="gen-status-custom" placeholder="e.g. 418" min="100" max="599" style="display: none; margin-top: 6px;" oninput="updateUrlPreview()">
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Simulate Response Delay</label>
-                <select class="form-control" id="gen-delay-select" onchange="handleDelayChange()">
-                  <option value="0" selected>0s - Instant (No Delay)</option>
-                  <option value="0.5">0.5s - 500ms Delay</option>
-                  <option value="1">1.0s - 1 Second Delay</option>
-                  <option value="2">2.0s - 2 Seconds Delay</option>
-                  <option value="3">3.0s - 3 Seconds Delay</option>
-                  <option value="5">5.0s - 5 Seconds Delay</option>
-                  <option value="10">10.0s - 10 Seconds Delay</option>
-                  <option value="custom">Custom Delay (seconds)...</option>
-                </select>
-                <input type="number" step="0.1" min="0" max="60" class="form-control" id="gen-delay-custom" placeholder="e.g. 2.5" style="display: none; margin-top: 6px;" oninput="updateUrlPreview()">
-              </div>
-            </div>
-
-            <div class="live-target-preview">
-              <span>Target: <strong id="preview-target-url">https://...</strong></span>
-              <span id="preview-status-pill" style="color: var(--green); font-size: 11px;">Status: 200 | Delay: 0s</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <span>🔐 3. Authentication & Signing</span>
-          </div>
-          <div class="card-body">
-            <div class="form-group">
-              <label class="form-label">Auth Method</label>
-              <select class="form-control" id="gen-auth-type" onchange="updateAuthFields()">
-                <option value="bearer">Bearer Token (Authorization: Bearer ...)</option>
-                <option value="hmac">HMAC Signature (SHA-256 Hash)</option>
-                <option value="apiKey">Custom API Key Header</option>
-                <option value="basic">Basic Auth (Base64)</option>
-                <option value="none">None (Public / No Auth)</option>
-              </select>
-            </div>
-
-            <div id="auth-box-bearer" class="form-group">
-              <label class="form-label">Bearer Token</label>
-              <input type="text" class="form-control" id="gen-bearer-token" value="whsec_test_9f83a04b7e214d8c91a0c23e845f1b6a">
-            </div>
-
-            <div id="auth-box-hmac" style="display: none;">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label">Signature Header</label>
-                  <input type="text" class="form-control" id="gen-hmac-header" value="X-Signature" placeholder="e.g. X-Signature, X-Hub-Signature-256">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">HMAC Secret</label>
-                  <input type="text" class="form-control" id="gen-hmac-secret" value="my_webhook_secret_key_123" placeholder="Secret Key">
-                </div>
-              </div>
-            </div>
-
-            <div id="auth-box-apikey" style="display: none;">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label">Header Name</label>
-                  <input type="text" class="form-control" id="gen-api-key-name" value="X-API-Key">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">API Key Value</label>
-                  <input type="text" class="form-control" id="gen-api-key-val" value="key_live_83904928174019284">
-                </div>
-              </div>
-            </div>
-
-            <div id="auth-box-basic" style="display: none;">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label">Username</label>
-                  <input type="text" class="form-control" id="gen-basic-user" value="admin">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Password</label>
-                  <input type="text" class="form-control" id="gen-basic-pass" value="password123">
-                </div>
-              </div>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label">Extra Headers (JSON Object)</label>
-              <input type="text" class="form-control" id="gen-extra-headers" value='{"Content-Type": "application/json"}'>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="card-header">
-            <span>📦 4. Payload Body (JSON)</span>
-            <div style="display: flex; gap: 6px;">
-              <button class="btn btn-copy" onclick="formatJsonPayload()">✨ Format JSON</button>
-              <button class="btn btn-copy" onclick="randomizePayload()">🎲 Randomize Data</button>
-            </div>
-          </div>
-          <div class="card-body">
-            <textarea class="form-control" id="gen-payload" spellcheck="false"></textarea>
-          </div>
-        </div>
-
-        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-          <button class="btn btn-success" id="btn-dispatch" style="padding: 10px 20px; font-size: 14px;" onclick="dispatchGeneratedWebhook()">
-            🚀 Dispatch Webhook Now
-          </button>
-          <button class="btn btn-copy" style="padding: 10px 16px; font-size: 13px;" onclick="copyGeneratedCurl()">
-            📋 Copy as cURL (HTTPS)
-          </button>
-          <span id="gen-dispatch-result" style="font-size: 13px; color: var(--green); font-weight: 600;"></span>
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <div class="toast" id="toast">Copied to clipboard!</div>
-
-  <script>
-    let capturedRequests = [];
-    let selectedId = null;
-    let baseHttpsOrigin = 'https://' + window.location.host;
-
-    function enforceHttpsUrl(urlStr) {
-      if (!urlStr) return '';
-      return urlStr.replace(/^http:\/\//i, 'https://');
-    }
-
-    function showToast(msg = 'Copied to clipboard!') {
-      const toast = document.getElementById('toast');
-      toast.textContent = msg;
-      toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 2000);
-    }
-
-    function switchTab(tab) {
-      document.getElementById('tab-btn-inspector').classList.toggle('active', tab === 'inspector');
-      document.getElementById('tab-btn-generator').classList.toggle('active', tab === 'generator');
-      document.getElementById('tab-inspector').classList.toggle('active', tab === 'inspector');
-      document.getElementById('tab-generator').classList.toggle('active', tab === 'generator');
-    }
-
-    function copyWebhookUrl() {
-      const fullUrl = baseHttpsOrigin + '/webhook';
-      navigator.clipboard.writeText(fullUrl);
-      showToast('HTTPS Webhook URL copied!');
-    }
-
-    function copyBody() {
-      const req = capturedRequests.find(r => r.id === selectedId);
-      if (req) {
-        navigator.clipboard.writeText(req.body || '');
-        showToast('Payload copied!');
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Webhook Inspector & Generator</title>
+    <style>
+      :root {
+        --bg: #0b0f19;
+        --card-bg: #111827;
+        --card-hover: #1f2937;
+        --border: #374151;
+        --text: #f3f4f6;
+        --text-muted: #9ca3af;
+        --accent: #38bdf8;
+        --accent-dim: rgba(56, 189, 248, 0.15);
+        --green: #22c55e;
+        --green-dim: rgba(34, 197, 94, 0.15);
+        --red: #ef4444;
+        --red-dim: rgba(239, 68, 68, 0.15);
+        --purple: #a855f7;
+        --purple-dim: rgba(168, 85, 247, 0.15);
+        --yellow: #eab308;
+        --yellow-dim: rgba(234, 179, 8, 0.15);
       }
-    }
-
-    function copyHeaders() {
-      const req = capturedRequests.find(r => r.id === selectedId);
-      if (req) {
-        navigator.clipboard.writeText(JSON.stringify(req.headers, null, 2));
-        showToast('Headers copied!');
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
+          Cantarell, sans-serif;
       }
-    }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
 
-    function copyCurl() {
-      const req = capturedRequests.find(r => r.id === selectedId);
-      if (!req) return;
-      
-      const fullHttpsUrl = enforceHttpsUrl(baseHttpsOrigin + req.url);
-      let curl = 'curl -X ' + req.method + ' "' + fullHttpsUrl + '"';
-      for (const [k, v] of Object.entries(req.headers)) {
-        if (!['host', 'content-length'].includes(k.toLowerCase())) {
-          curl += ' \\\n  -H "' + k + ': ' + v + '"';
+      header {
+        background: var(--card-bg);
+        border-bottom: 1px solid var(--border);
+        padding: 12px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .logo-container {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .logo-icon {
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, var(--accent), var(--purple));
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        font-weight: bold;
+        font-size: 18px;
+        color: white;
+      }
+      h1 {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .status-badge {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--green);
+        background: var(--green-dim);
+        padding: 4px 10px;
+        border-radius: 9999px;
+        font-weight: 500;
+      }
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--green);
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.4;
+          transform: scale(0.9);
         }
       }
-      if (req.body) {
-        curl += ' \\\n  -d \'' + req.body.replace(/'/g, "'\\''") + '\'';
+
+      .nav-tabs {
+        display: flex;
+        background: #000;
+        padding: 3px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        gap: 4px;
       }
-      navigator.clipboard.writeText(curl);
-      showToast('HTTPS cURL command copied!');
-    }
-
-    async function clearRequests() {
-      await fetch('/api/clear', { method: 'POST' });
-      capturedRequests = [];
-      selectedId = null;
-      renderSidebar();
-      renderDetail();
-      showToast('History cleared');
-    }
-
-    function selectRequest(id) {
-      selectedId = id;
-      renderSidebar();
-      renderDetail();
-    }
-
-    function handleIncomingRequest(item, isNew = false) {
-      if (!item || !item.id) return;
-      
-      const existingIdx = capturedRequests.findIndex(r => r.id === item.id);
-      if (existingIdx !== -1) {
-        return;
+      .nav-tab {
+        padding: 6px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.15s;
+        display: flex;
+        align-items: center;
+        gap: 6px;
       }
-
-      capturedRequests.unshift(item);
-      if (capturedRequests.length > 100) capturedRequests.pop();
-
-      if (!selectedId || capturedRequests.length === 1) {
-        selectedId = item.id;
+      .nav-tab.active {
+        background: #1f2937;
+        color: var(--text);
+      }
+      .nav-tab:hover:not(.active) {
+        color: var(--text);
       }
 
-      renderSidebar(isNew ? item.id : null);
-      renderDetail();
-
-      if (isNew) {
-        showToast(`⚡ New ${item.method} webhook arrived live!`);
+      .url-bar-container {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #000;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 12px;
+        flex: 1;
+        max-width: 520px;
       }
-    }
-
-    function renderSidebar(flashId = null) {
-      const listEl = document.getElementById('request-list');
-      const countEl = document.getElementById('req-count');
-      const tabCountEl = document.getElementById('tab-count');
-      countEl.textContent = capturedRequests.length;
-      tabCountEl.textContent = capturedRequests.length;
-
-      if (capturedRequests.length === 0) {
-        listEl.innerHTML = '<li style="padding: 20px; color: var(--text-muted); text-align: center; font-size: 13px;">No requests captured yet</li>';
-        return;
+      .https-tag {
+        font-size: 11px;
+        color: var(--green);
+        background: var(--green-dim);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .url-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        font-weight: 700;
+        letter-spacing: 0.5px;
+      }
+      .url-text {
+        font-family: monospace;
+        font-size: 13px;
+        color: var(--accent);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
-      listEl.innerHTML = capturedRequests.map(r => {
-        const activeClass = r.id === selectedId ? 'active' : '';
-        const flashClass = r.id === flashId ? 'flash-new' : '';
-        const timeStr = new Date(r.timestamp).toLocaleTimeString();
-        return `
+      .btn {
+        background: var(--card-hover);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 7px 14px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.15s;
+      }
+      .btn:hover {
+        background: #374151;
+        border-color: #4b5563;
+      }
+      .btn-primary {
+        background: #0284c7;
+        border-color: #0369a1;
+        color: white;
+        font-weight: 600;
+      }
+      .btn-primary:hover {
+        background: #0369a1;
+      }
+      .btn-success {
+        background: #15803d;
+        border-color: #166534;
+        color: white;
+        font-weight: 600;
+      }
+      .btn-success:hover {
+        background: #166534;
+      }
+      .btn-danger {
+        color: #f87171;
+      }
+      .btn-danger:hover {
+        background: var(--red-dim);
+        border-color: var(--red);
+      }
+      .btn-copy {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+
+      .tab-content {
+        display: none;
+        flex: 1;
+        overflow: hidden;
+      }
+      .tab-content.active {
+        display: flex;
+      }
+
+      .sidebar {
+        width: 360px;
+        border-right: 1px solid var(--border);
+        background: var(--card-bg);
+        display: flex;
+        flex-direction: column;
+      }
+      .sidebar-header {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .request-list {
+        overflow-y: auto;
+        flex: 1;
+        list-style: none;
+      }
+      .request-item {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+        cursor: pointer;
+        transition: all 0.15s;
+        position: relative;
+      }
+      .request-item:hover {
+        background: var(--card-hover);
+      }
+      .request-item.active {
+        background: #1e293b;
+        border-left: 3px solid var(--accent);
+      }
+      .request-item.flash-new {
+        animation: highlight-new 1.2s ease-out;
+      }
+      @keyframes highlight-new {
+        0% {
+          background: rgba(56, 189, 248, 0.35);
+        }
+        100% {
+          background: transparent;
+        }
+      }
+
+      .item-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .method-badge {
+        font-family: monospace;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      .method-POST {
+        background: #047857;
+        color: #a7f3d0;
+      }
+      .method-GET {
+        background: #1d4ed8;
+        color: #bfdbfe;
+      }
+      .method-PUT {
+        background: #b45309;
+        color: #fde68a;
+      }
+      .method-DELETE {
+        background: #b91c1c;
+        color: #fecaca;
+      }
+      .status-code {
+        font-family: monospace;
+        font-size: 12px;
+        color: var(--green);
+        font-weight: 600;
+      }
+      .status-code.error {
+        color: var(--red);
+      }
+      .item-path {
+        font-family: monospace;
+        font-size: 13px;
+        color: var(--text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-bottom: 6px;
+      }
+      .item-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .auth-pill {
+        background: var(--purple-dim);
+        color: #d8b4fe;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      .content-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        padding: 24px;
+      }
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: var(--text-muted);
+        text-align: center;
+        gap: 12px;
+      }
+      .empty-state-icon {
+        font-size: 48px;
+        opacity: 0.6;
+      }
+
+      .card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        margin-bottom: 20px;
+        overflow: hidden;
+      }
+      .card-header {
+        padding: 12px 18px;
+        background: #182234;
+        border-bottom: 1px solid var(--border);
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .card-body {
+        padding: 16px 18px;
+      }
+
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 16px;
+      }
+      .meta-box {
+        background: #0b0f19;
+        padding: 12px;
+        border-radius: 6px;
+        border: 1px solid #1f2937;
+      }
+      .meta-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+      .meta-val {
+        font-family: monospace;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--accent);
+        word-break: break-all;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th {
+        text-align: left;
+        padding: 8px 12px;
+        color: var(--text-muted);
+        font-weight: 600;
+        font-size: 11px;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #1f2937;
+        font-family: monospace;
+      }
+      td.key {
+        color: #38bdf8;
+        width: 30%;
+        word-break: break-all;
+      }
+      td.value {
+        color: #cbd5e1;
+        word-break: break-all;
+      }
+
+      pre {
+        background: #000;
+        padding: 16px;
+        border-radius: 6px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 13px;
+        color: #a5f3fc;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+        border: 1px solid #1e293b;
+        max-height: 400px;
+      }
+
+      .generator-container {
+        display: grid;
+        grid-template-columns: 1fr 1.2fr;
+        gap: 24px;
+        padding: 24px;
+        width: 100%;
+        overflow-y: auto;
+      }
+      .form-group {
+        margin-bottom: 16px;
+      }
+      .form-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .form-control {
+        width: 100%;
+        background: #0b0f19;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 9px 12px;
+        color: var(--text);
+        font-size: 13px;
+        font-family: inherit;
+        transition: border-color 0.15s;
+      }
+      .form-control:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
+      select.form-control {
+        cursor: pointer;
+      }
+      textarea.form-control {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 13px;
+        resize: vertical;
+        min-height: 240px;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .provider-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .provider-pill {
+        padding: 6px 12px;
+        background: #1f2937;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        color: var(--text-muted);
+        transition: all 0.15s;
+      }
+      .provider-pill:hover,
+      .provider-pill.active {
+        background: var(--accent-dim);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .live-target-preview {
+        background: #000;
+        border: 1px dashed var(--border);
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-family: monospace;
+        font-size: 12px;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 8px;
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: #0284c7;
+        color: white;
+        padding: 10px 18px;
+        border-radius: 6px;
+        font-size: 13px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        opacity: 0;
+        transform: translateY(10px);
+        transition: all 0.2s;
+        pointer-events: none;
+        z-index: 1000;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo-container">
+        <div class="logo-icon">⚡</div>
+        <div>
+          <h1>Webhook Studio</h1>
+        </div>
+        <div class="status-badge">
+          <span class="status-dot"></span>
+          <span id="connection-status">Live</span>
+        </div>
+      </div>
+
+      <div class="nav-tabs">
+        <button
+          class="nav-tab active"
+          id="tab-btn-inspector"
+          onclick="switchTab('inspector')"
+        >
+          📡 Inspector (<span id="tab-count">0</span>)
+        </button>
+        <button
+          class="nav-tab"
+          id="tab-btn-generator"
+          onclick="switchTab('generator')"
+        >
+          🛠️ Webhook Generator
+        </button>
+      </div>
+
+      <div class="url-bar-container">
+        <span class="https-tag">🔒 HTTPS</span>
+        <span class="url-text" id="endpoint-url">https://...</span>
+        <button class="btn btn-copy" onclick="copyWebhookUrl()">Copy</button>
+      </div>
+
+      <div style="display: flex; gap: 8px">
+        <button class="btn btn-danger" onclick="clearRequests()">
+          Clear All
+        </button>
+      </div>
+    </header>
+
+    <div class="tab-content active" id="tab-inspector">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span>Captured Requests (<span id="req-count">0</span>)</span>
+          <span style="font-size: 11px; color: var(--green)"
+            >● Real-Time Live</span
+          >
+        </div>
+        <ul class="request-list" id="request-list"></ul>
+      </aside>
+
+      <main class="content-area" id="content-area">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-state-icon">📡</div>
+          <h2>Waiting for incoming webhooks...</h2>
+          <p>
+            Send an <strong>HTTPS POST</strong> request to your webhook URL or
+            switch to the <strong>Webhook Generator</strong> tab to craft and
+            dispatch test payloads.
+          </p>
+          <button
+            class="btn btn-primary"
+            style="margin-top: 12px"
+            onclick="switchTab('generator')"
+          >
+            Open Webhook Generator
+          </button>
+        </div>
+
+        <div id="detail-view" style="display: none">
+          <div class="card">
+            <div class="card-header">
+              <span>Request Overview</span>
+              <span
+                id="detail-timestamp"
+                style="
+                  font-weight: normal;
+                  color: var(--text-muted);
+                  font-size: 12px;
+                "
+              ></span>
+            </div>
+            <div class="card-body">
+              <div class="meta-grid">
+                <div class="meta-box">
+                  <div class="meta-label">Method & Path</div>
+                  <div class="meta-val" id="detail-method-path">
+                    POST /webhook
+                  </div>
+                </div>
+                <div class="meta-box">
+                  <div class="meta-label">Status Returned</div>
+                  <div
+                    class="meta-val"
+                    id="detail-status"
+                    style="color: var(--green)"
+                  >
+                    200 OK
+                  </div>
+                </div>
+                <div class="meta-box">
+                  <div class="meta-label">Auth Detected</div>
+                  <div
+                    class="meta-val"
+                    id="detail-auth"
+                    style="color: var(--purple)"
+                  >
+                    None
+                  </div>
+                </div>
+                <div class="meta-box">
+                  <div class="meta-label">HMAC Verification</div>
+                  <div class="meta-val" id="detail-hmac">N/A</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="card-query" style="display: none">
+            <div class="card-header">
+              <span>Query Parameters</span>
+            </div>
+            <div class="card-body" style="padding: 0">
+              <table id="table-query">
+                <thead>
+                  <tr>
+                    <th>Param</th>
+                    <th>Value</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span>Body Payload</span>
+              <div>
+                <button class="btn btn-copy" onclick="copyBody()">
+                  Copy Body
+                </button>
+                <button class="btn btn-copy" onclick="copyCurl()">
+                  Copy as cURL (HTTPS)
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <pre id="detail-body">(empty)</pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span>HTTP Headers</span>
+              <button class="btn btn-copy" onclick="copyHeaders()">
+                Copy Headers
+              </button>
+            </div>
+            <div class="card-body" style="padding: 0">
+              <table id="table-headers">
+                <thead>
+                  <tr>
+                    <th>Header</th>
+                    <th>Value</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="tab-content" id="tab-generator">
+      <div class="generator-container">
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <span>🎯 1. Select Webhook Provider Template</span>
+            </div>
+            <div class="card-body">
+              <div class="provider-badges" id="provider-buttons">
+                <button
+                  class="provider-pill active"
+                  onclick="loadTemplate('stripe')"
+                >
+                  Stripe
+                </button>
+                <button class="provider-pill" onclick="loadTemplate('github')">
+                  GitHub
+                </button>
+                <button class="provider-pill" onclick="loadTemplate('shopify')">
+                  Shopify
+                </button>
+                <button
+                  class="provider-pill"
+                  onclick="loadTemplate('razorpay')"
+                >
+                  Razorpay
+                </button>
+                <button class="provider-pill" onclick="loadTemplate('clerk')">
+                  Clerk / Auth
+                </button>
+                <button class="provider-pill" onclick="loadTemplate('slack')">
+                  Slack
+                </button>
+                <button class="provider-pill" onclick="loadTemplate('twilio')">
+                  Twilio
+                </button>
+                <button class="provider-pill" onclick="loadTemplate('custom')">
+                  Custom JSON
+                </button>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label">HTTP Method</label>
+                  <select class="form-control" id="gen-method">
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="GET">GET</option>
+                    <option value="DELETE">DELETE</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Target Path</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="gen-path"
+                    value="/webhook"
+                    placeholder="/webhook"
+                    oninput="updateUrlPreview()"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span>⚡ 2. Response Simulation (Status Code & Delay)</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label">Simulate Response Status</label>
+                  <select
+                    class="form-control"
+                    id="gen-status-select"
+                    onchange="handleStatusChange()"
+                  >
+                    <option value="200" selected>
+                      200 OK (Default Success)
+                    </option>
+                    <option value="201">201 Created</option>
+                    <option value="202">202 Accepted</option>
+                    <option value="204">204 No Content</option>
+                    <option value="400">
+                      400 Bad Request (Validation Error)
+                    </option>
+                    <option value="401">401 Unauthorized (Auth Failed)</option>
+                    <option value="403">403 Forbidden</option>
+                    <option value="404">404 Not Found</option>
+                    <option value="422">422 Unprocessable Entity</option>
+                    <option value="429">
+                      429 Too Many Requests (Rate Limit)
+                    </option>
+                    <option value="500">
+                      500 Internal Server Error (Crash)
+                    </option>
+                    <option value="502">502 Bad Gateway</option>
+                    <option value="503">503 Service Unavailable</option>
+                    <option value="504">504 Gateway Timeout</option>
+                    <option value="custom">Custom Status Code...</option>
+                  </select>
+                  <input
+                    type="number"
+                    class="form-control"
+                    id="gen-status-custom"
+                    placeholder="e.g. 418"
+                    min="100"
+                    max="599"
+                    style="display: none; margin-top: 6px"
+                    oninput="updateUrlPreview()"
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Simulate Response Delay</label>
+                  <select
+                    class="form-control"
+                    id="gen-delay-select"
+                    onchange="handleDelayChange()"
+                  >
+                    <option value="0" selected>0s - Instant (No Delay)</option>
+                    <option value="0.5">0.5s - 500ms Delay</option>
+                    <option value="1">1.0s - 1 Second Delay</option>
+                    <option value="2">2.0s - 2 Seconds Delay</option>
+                    <option value="3">3.0s - 3 Seconds Delay</option>
+                    <option value="5">5.0s - 5 Seconds Delay</option>
+                    <option value="10">10.0s - 10 Seconds Delay</option>
+                    <option value="custom">Custom Delay (seconds)...</option>
+                  </select>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="60"
+                    class="form-control"
+                    id="gen-delay-custom"
+                    placeholder="e.g. 2.5"
+                    style="display: none; margin-top: 6px"
+                    oninput="updateUrlPreview()"
+                  />
+                </div>
+              </div>
+
+              <div class="live-target-preview">
+                <span
+                  >Target:
+                  <strong id="preview-target-url">https://...</strong></span
+                >
+                <span
+                  id="preview-status-pill"
+                  style="color: var(--green); font-size: 11px"
+                  >Status: 200 | Delay: 0s</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span>🔐 3. Authentication & Signing</span>
+            </div>
+            <div class="card-body">
+              <div class="form-group">
+                <label class="form-label">Auth Method</label>
+                <select
+                  class="form-control"
+                  id="gen-auth-type"
+                  onchange="updateAuthFields()"
+                >
+                  <option value="bearer">
+                    Bearer Token (Authorization: Bearer ...)
+                  </option>
+                  <option value="hmac">
+                    HMAC Signature (SHA-256,SHA-1,SHA-512 Hash)
+                  </option>
+                  <option value="apiKey">Custom API Key Header</option>
+                  <option value="basic">Basic Auth (Base64)</option>
+                  <option value="none">None (Public / No Auth)</option>
+                </select>
+              </div>
+
+              <div id="auth-box-bearer" class="form-group">
+                <label class="form-label">Bearer Token</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="gen-bearer-token"
+                  value="whsec_test_9f83a04b7e214d8c91a0c23e845f1b6a"
+                />
+              </div>
+
+              <div id="auth-box-hmac" style="display: none">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label">Signature Header</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="gen-hmac-header"
+                      value="X-Signature"
+                      placeholder="e.g. X-Signature, X-Hub-Signature-256"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">HMAC Secret</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="gen-hmac-secret"
+                      value="my_webhook_secret_key_123"
+                      placeholder="Secret Key"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div id="auth-box-apikey" style="display: none">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label">Header Name</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="gen-api-key-name"
+                      value="X-API-Key"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">API Key Value</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="gen-api-key-val"
+                      value="key_live_83904928174019284"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div id="auth-box-basic" style="display: none">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label">Username</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="gen-basic-user"
+                      value="admin"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="gen-basic-pass"
+                      value="password123"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0">
+                <label class="form-label">Extra Headers (JSON Object)</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="gen-extra-headers"
+                  value='{"Content-Type": "application/json"}'
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom: 16px">
+            <div class="card-header">
+              <span>📦 4. Payload Body (JSON)</span>
+              <div style="display: flex; gap: 6px">
+                <button class="btn btn-copy" onclick="formatJsonPayload()">
+                  ✨ Format JSON
+                </button>
+                <button class="btn btn-copy" onclick="randomizePayload()">
+                  🎲 Randomize Data
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <textarea
+                class="form-control"
+                id="gen-payload"
+                spellcheck="false"
+              ></textarea>
+            </div>
+          </div>
+
+          <div
+            style="
+              display: flex;
+              gap: 12px;
+              align-items: center;
+              flex-wrap: wrap;
+            "
+          >
+            <button
+              class="btn btn-success"
+              id="btn-dispatch"
+              style="padding: 10px 20px; font-size: 14px"
+              onclick="dispatchGeneratedWebhook()"
+            >
+              🚀 Dispatch Webhook Now
+            </button>
+            <button
+              class="btn btn-copy"
+              style="padding: 10px 16px; font-size: 13px"
+              onclick="copyGeneratedCurl()"
+            >
+              📋 Copy as cURL (HTTPS)
+            </button>
+            <span
+              id="gen-dispatch-result"
+              style="font-size: 13px; color: var(--green); font-weight: 600"
+            ></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast">Copied to clipboard!</div>
+
+    <script>
+      let capturedRequests = [];
+      let selectedId = null;
+      let baseHttpsOrigin = "https://" + window.location.host;
+
+      function enforceHttpsUrl(urlStr) {
+        if (!urlStr) return "";
+        return urlStr.replace(/^http:\/\//i, "https://");
+      }
+
+      function showToast(msg = "Copied to clipboard!") {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 2000);
+      }
+
+      function switchTab(tab) {
+        document
+          .getElementById("tab-btn-inspector")
+          .classList.toggle("active", tab === "inspector");
+        document
+          .getElementById("tab-btn-generator")
+          .classList.toggle("active", tab === "generator");
+        document
+          .getElementById("tab-inspector")
+          .classList.toggle("active", tab === "inspector");
+        document
+          .getElementById("tab-generator")
+          .classList.toggle("active", tab === "generator");
+      }
+
+      function copyWebhookUrl() {
+        const fullUrl = baseHttpsOrigin + "/webhook";
+        navigator.clipboard.writeText(fullUrl);
+        showToast("HTTPS Webhook URL copied!");
+      }
+
+      function copyBody() {
+        const req = capturedRequests.find((r) => r.id === selectedId);
+        if (req) {
+          navigator.clipboard.writeText(req.body || "");
+          showToast("Payload copied!");
+        }
+      }
+
+      function copyHeaders() {
+        const req = capturedRequests.find((r) => r.id === selectedId);
+        if (req) {
+          navigator.clipboard.writeText(JSON.stringify(req.headers, null, 2));
+          showToast("Headers copied!");
+        }
+      }
+
+      function copyCurl() {
+        const req = capturedRequests.find((r) => r.id === selectedId);
+        if (!req) return;
+
+        const fullHttpsUrl = enforceHttpsUrl(baseHttpsOrigin + req.url);
+        let curl = "curl -X " + req.method + ' "' + fullHttpsUrl + '"';
+        for (const [k, v] of Object.entries(req.headers)) {
+          if (!["host", "content-length"].includes(k.toLowerCase())) {
+            curl += ' \\\n  -H "' + k + ": " + v + '"';
+          }
+        }
+        if (req.body) {
+          curl += " \\\n  -d '" + req.body.replace(/'/g, "'\\''") + "'";
+        }
+        navigator.clipboard.writeText(curl);
+        showToast("HTTPS cURL command copied!");
+      }
+
+      async function clearRequests() {
+        await fetch("/api/clear", { method: "POST" });
+        capturedRequests = [];
+        selectedId = null;
+        renderSidebar();
+        renderDetail();
+        showToast("History cleared");
+      }
+
+      function selectRequest(id) {
+        selectedId = id;
+        renderSidebar();
+        renderDetail();
+      }
+
+      function handleIncomingRequest(item, isNew = false) {
+        if (!item || !item.id) return;
+
+        const existingIdx = capturedRequests.findIndex((r) => r.id === item.id);
+        if (existingIdx !== -1) {
+          return;
+        }
+
+        capturedRequests.unshift(item);
+        if (capturedRequests.length > 100) capturedRequests.pop();
+
+        if (!selectedId || capturedRequests.length === 1) {
+          selectedId = item.id;
+        }
+
+        renderSidebar(isNew ? item.id : null);
+        renderDetail();
+
+        if (isNew) {
+          showToast(`⚡ New ${item.method} webhook arrived live!`);
+        }
+      }
+
+      function renderSidebar(flashId = null) {
+        const listEl = document.getElementById("request-list");
+        const countEl = document.getElementById("req-count");
+        const tabCountEl = document.getElementById("tab-count");
+        countEl.textContent = capturedRequests.length;
+        tabCountEl.textContent = capturedRequests.length;
+
+        if (capturedRequests.length === 0) {
+          listEl.innerHTML =
+            '<li style="padding: 20px; color: var(--text-muted); text-align: center; font-size: 13px;">No requests captured yet</li>';
+          return;
+        }
+
+        listEl.innerHTML = capturedRequests
+          .map((r) => {
+            const activeClass = r.id === selectedId ? "active" : "";
+            const flashClass = r.id === flashId ? "flash-new" : "";
+            const timeStr = new Date(r.timestamp).toLocaleTimeString();
+            return `
           <li class="request-item ${activeClass} ${flashClass}" onclick="selectRequest('${r.id}')">
             <div class="item-top">
               <span class="method-badge method-${r.method}">${r.method}</span>
-              <span class="status-code ${r.statusCode >= 400 ? 'error' : ''}">${r.statusCode}</span>
+              <span class="status-code ${r.statusCode >= 400 ? "error" : ""}">${r.statusCode}</span>
             </div>
             <div class="item-path">${r.url}</div>
             <div class="item-footer">
@@ -556,565 +1210,673 @@
             </div>
           </li>
         `;
-      }).join('');
-    }
-
-    function renderDetail() {
-      const emptyEl = document.getElementById('empty-state');
-      const detailEl = document.getElementById('detail-view');
-
-      const req = capturedRequests.find(r => r.id === selectedId);
-      if (!req) {
-        emptyEl.style.display = 'flex';
-        detailEl.style.display = 'none';
-        return;
+          })
+          .join("");
       }
 
-      emptyEl.style.display = 'none';
-      detailEl.style.display = 'block';
+      function renderDetail() {
+        const emptyEl = document.getElementById("empty-state");
+        const detailEl = document.getElementById("detail-view");
 
-      document.getElementById('detail-timestamp').textContent = new Date(req.timestamp).toLocaleString();
-      document.getElementById('detail-method-path').textContent = `${req.method} ${req.url}`;
-      
-      const statusEl = document.getElementById('detail-status');
-      statusEl.textContent = req.statusCode + (req.statusCode === 200 ? ' OK' : '');
-      statusEl.style.color = req.statusCode >= 400 ? 'var(--red)' : 'var(--green)';
+        const req = capturedRequests.find((r) => r.id === selectedId);
+        if (!req) {
+          emptyEl.style.display = "flex";
+          detailEl.style.display = "none";
+          return;
+        }
 
-      document.getElementById('detail-auth').textContent = `${req.auth.type} (${req.auth.detail})`;
+        emptyEl.style.display = "none";
+        detailEl.style.display = "block";
 
-      const hmacEl = document.getElementById('detail-hmac');
-      if (req.hmacMatch === true) {
-        hmacEl.textContent = 'MATCH ✅';
-        hmacEl.style.color = 'var(--green)';
-      } else if (req.hmacMatch === false) {
-        hmacEl.textContent = 'MISMATCH ❌';
-        hmacEl.style.color = 'var(--red)';
-      } else {
-        hmacEl.textContent = 'Not configured / N/A';
-        hmacEl.style.color = 'var(--text-muted)';
-      }
+        document.getElementById("detail-timestamp").textContent = new Date(
+          req.timestamp,
+        ).toLocaleString();
+        document.getElementById("detail-method-path").textContent =
+          `${req.method} ${req.url}`;
 
-      const parsedUrl = new URL(req.url, 'http://localhost');
-      const params = Array.from(parsedUrl.searchParams.entries());
-      const queryCard = document.getElementById('card-query');
-      if (params.length > 0) {
-        queryCard.style.display = 'block';
-        document.querySelector('#table-query tbody').innerHTML = params.map(([k, v]) => `
+        const statusEl = document.getElementById("detail-status");
+        statusEl.textContent =
+          req.statusCode + (req.statusCode === 200 ? " OK" : "");
+        statusEl.style.color =
+          req.statusCode >= 400 ? "var(--red)" : "var(--green)";
+
+        document.getElementById("detail-auth").textContent =
+          `${req.auth.type} (${req.auth.detail})`;
+
+        const hmacEl = document.getElementById("detail-hmac");
+        if (req.hmacMatch === true) {
+          hmacEl.textContent = "MATCH ✅";
+          hmacEl.style.color = "var(--green)";
+        } else if (req.hmacMatch === false) {
+          hmacEl.textContent = "MISMATCH ❌";
+          hmacEl.style.color = "var(--red)";
+        } else {
+          hmacEl.textContent = "Not configured / N/A";
+          hmacEl.style.color = "var(--text-muted)";
+        }
+
+        const parsedUrl = new URL(req.url, "http://localhost");
+        const params = Array.from(parsedUrl.searchParams.entries());
+        const queryCard = document.getElementById("card-query");
+        if (params.length > 0) {
+          queryCard.style.display = "block";
+          document.querySelector("#table-query tbody").innerHTML = params
+            .map(
+              ([k, v]) => `
           <tr><td class="key">${k}</td><td class="value">${v}</td></tr>
-        `).join('');
-      } else {
-        queryCard.style.display = 'none';
-      }
-
-      const bodyEl = document.getElementById('detail-body');
-      if (!req.body) {
-        bodyEl.textContent = '(empty)';
-      } else {
-        try {
-          const parsed = JSON.parse(req.body);
-          bodyEl.textContent = JSON.stringify(parsed, null, 2);
-        } catch {
-          bodyEl.textContent = req.body;
+        `,
+            )
+            .join("");
+        } else {
+          queryCard.style.display = "none";
         }
-      }
 
-      document.querySelector('#table-headers tbody').innerHTML = Object.entries(req.headers).map(([k, v]) => `
+        const bodyEl = document.getElementById("detail-body");
+        if (!req.body) {
+          bodyEl.textContent = "(empty)";
+        } else {
+          try {
+            const parsed = JSON.parse(req.body);
+            bodyEl.textContent = JSON.stringify(parsed, null, 2);
+          } catch {
+            bodyEl.textContent = req.body;
+          }
+        }
+
+        document.querySelector("#table-headers tbody").innerHTML =
+          Object.entries(req.headers)
+            .map(
+              ([k, v]) => `
         <tr><td class="key">${k}</td><td class="value">${v}</td></tr>
-      `).join('');
-    }
+      `,
+            )
+            .join("");
+      }
 
-    const TEMPLATES = {
-      stripe: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'hmac',
-        hmacHeader: 'Stripe-Signature',
-        hmacSecret: 'whsec_test_secret_key_stripe_99',
-        headers: { 'Content-Type': 'application/json', 'Stripe-Version': '2024-06-20' },
-        payload: {
-          id: 'evt_1Nl3y22eZvKYlo2CSmPqT4xW',
-          object: 'event',
-          api_version: '2024-06-20',
-          created: Math.floor(Date.now() / 1000),
-          type: 'payment_intent.succeeded',
-          data: {
-            object: {
-              id: 'pi_3Nl3y22eZvKYlo2C1',
-              object: 'payment_intent',
-              amount: 2999,
-              currency: 'usd',
-              status: 'succeeded',
-              customer: 'cus_O8H0Kq8yE3a1'
-            }
-          }
-        }
-      },
-      github: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'hmac',
-        hmacHeader: 'X-Hub-Signature-256',
-        hmacSecret: 'gh_webhook_secret_key_456',
-        headers: { 'Content-Type': 'application/json', 'X-GitHub-Event': 'push' },
-        payload: {
-          ref: 'refs/heads/main',
-          before: '6113728f27ae82c7b1a12fce0d338e9a2b761150',
-          after: '0000000000000000000000000000000000000000',
-          repository: {
-            id: 1296269,
-            name: 'awesome-webhook-app',
-            full_name: 'octocat/awesome-webhook-app',
-            owner: { login: 'octocat', id: 1 }
+      const TEMPLATES = {
+        stripe: {
+          method: "POST",
+          path: "/webhook",
+          authType: "hmac",
+          hmacHeader: "Stripe-Signature",
+          hmacSecret: "whsec_test_secret_key_stripe_99",
+          headers: {
+            "Content-Type": "application/json",
+            "Stripe-Version": "2024-06-20",
           },
-          pusher: { name: 'octocat', email: 'octocat@github.com' }
-        }
-      },
-      shopify: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'hmac',
-        hmacHeader: 'X-Shopify-Hmac-Sha256',
-        hmacSecret: 'shopify_shared_secret_789',
-        headers: { 'Content-Type': 'application/json', 'X-Shopify-Topic': 'orders/create', 'X-Shopify-Shop-Domain': 'store.myshopify.com' },
-        payload: {
-          id: 82098291194,
-          email: 'jon@example.com',
-          created_at: new Date().toISOString(),
-          total_price: '199.00',
-          currency: 'USD',
-          line_items: [
-            { id: 1, title: 'Mechanical Keyboard', price: '199.00', quantity: 1 }
-          ]
-        }
-      },
-      razorpay: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'hmac',
-        hmacHeader: 'X-Razorpay-Signature',
-        hmacSecret: 'rzp_secret_key_321',
-        headers: { 'Content-Type': 'application/json', 'X-Razorpay-Event-Id': 'evt_9918237' },
-        payload: {
-          entity: 'event',
-          account_id: 'acc_7x91k2m3',
-          event: 'payment.captured',
-          contains: ['payment'],
           payload: {
-            payment: {
-              entity: {
-                id: 'pay_H930ksl391',
-                amount: 50000,
-                currency: 'INR',
-                status: 'captured',
-                order_id: 'order_EKwxwAgItmmMnC'
-              }
-            }
-          }
-        }
-      },
-      clerk: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'bearer',
-        bearerToken: 'whsec_clerk_auth_token_98765',
-        headers: { 'Content-Type': 'application/json', 'svix-id': 'msg_283921789', 'svix-timestamp': '' + Math.floor(Date.now() / 1000) },
-        payload: {
-          data: {
-            id: 'user_2bF3X8Z9qK',
-            first_name: 'Jane',
-            last_name: 'Doe',
-            email_addresses: [{ id: 'idn_1', email_address: 'jane@example.com' }]
+            id: "evt_1Nl3y22eZvKYlo2CSmPqT4xW",
+            object: "event",
+            api_version: "2024-06-20",
+            created: Math.floor(Date.now() / 1000),
+            type: "payment_intent.succeeded",
+            data: {
+              object: {
+                id: "pi_3Nl3y22eZvKYlo2C1",
+                object: "payment_intent",
+                amount: 2999,
+                currency: "usd",
+                status: "succeeded",
+                customer: "cus_O8H0Kq8yE3a1",
+              },
+            },
           },
-          object: 'event',
-          type: 'user.created'
+        },
+        github: {
+          method: "POST",
+          path: "/webhook",
+          authType: "hmac",
+          hmacHeader: "X-Hub-Signature-256",
+          hmacSecret: "gh_webhook_secret_key_456",
+          headers: {
+            "Content-Type": "application/json",
+            "X-GitHub-Event": "push",
+          },
+          payload: {
+            ref: "refs/heads/main",
+            before: "6113728f27ae82c7b1a12fce0d338e9a2b761150",
+            after: "0000000000000000000000000000000000000000",
+            repository: {
+              id: 1296269,
+              name: "awesome-webhook-app",
+              full_name: "octocat/awesome-webhook-app",
+              owner: { login: "octocat", id: 1 },
+            },
+            pusher: { name: "octocat", email: "octocat@github.com" },
+          },
+        },
+        shopify: {
+          method: "POST",
+          path: "/webhook",
+          authType: "hmac",
+          hmacHeader: "X-Shopify-Hmac-Sha256",
+          hmacSecret: "shopify_shared_secret_789",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Shopify-Topic": "orders/create",
+            "X-Shopify-Shop-Domain": "store.myshopify.com",
+          },
+          payload: {
+            id: 82098291194,
+            email: "jon@example.com",
+            created_at: new Date().toISOString(),
+            total_price: "199.00",
+            currency: "USD",
+            line_items: [
+              {
+                id: 1,
+                title: "Mechanical Keyboard",
+                price: "199.00",
+                quantity: 1,
+              },
+            ],
+          },
+        },
+        razorpay: {
+          method: "POST",
+          path: "/webhook",
+          authType: "hmac",
+          hmacHeader: "X-Razorpay-Signature",
+          hmacSecret: "rzp_secret_key_321",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Razorpay-Event-Id": "evt_9918237",
+          },
+          payload: {
+            entity: "event",
+            account_id: "acc_7x91k2m3",
+            event: "payment.captured",
+            contains: ["payment"],
+            payload: {
+              payment: {
+                entity: {
+                  id: "pay_H930ksl391",
+                  amount: 50000,
+                  currency: "INR",
+                  status: "captured",
+                  order_id: "order_EKwxwAgItmmMnC",
+                },
+              },
+            },
+          },
+        },
+        clerk: {
+          method: "POST",
+          path: "/webhook",
+          authType: "bearer",
+          bearerToken: "whsec_clerk_auth_token_98765",
+          headers: {
+            "Content-Type": "application/json",
+            "svix-id": "msg_283921789",
+            "svix-timestamp": "" + Math.floor(Date.now() / 1000),
+          },
+          payload: {
+            data: {
+              id: "user_2bF3X8Z9qK",
+              first_name: "Jane",
+              last_name: "Doe",
+              email_addresses: [
+                { id: "idn_1", email_address: "jane@example.com" },
+              ],
+            },
+            object: "event",
+            type: "user.created",
+          },
+        },
+        slack: {
+          method: "POST",
+          path: "/webhook",
+          authType: "bearer",
+          bearerToken: "xoxb-your-slack-bot-token",
+          headers: { "Content-Type": "application/json" },
+          payload: {
+            type: "event_callback",
+            event: {
+              type: "message",
+              channel: "C01234567",
+              user: "U01234567",
+              text: "Hello from automated Webhook Generator! 🚀",
+              ts: "" + Date.now() / 1000,
+            },
+          },
+        },
+        twilio: {
+          method: "POST",
+          path: "/webhook",
+          authType: "apiKey",
+          apiKeyName: "X-Twilio-Signature",
+          apiKeyValue: "TwilioSignature123==",
+          headers: { "Content-Type": "application/json" },
+          payload: {
+            MessageSid: "SM" + Math.random().toString(36).substring(2, 15),
+            From: "+15551234567",
+            To: "+15559876543",
+            Body: "Your verification code is 482910",
+            NumMedia: "0",
+          },
+        },
+        custom: {
+          method: "POST",
+          path: "/webhook",
+          authType: "bearer",
+          bearerToken:
+            "bearer_sec_" + Math.random().toString(36).substring(2, 10),
+          headers: { "Content-Type": "application/json" },
+          payload: {
+            event: "custom.event_triggered",
+            timestamp: new Date().toISOString(),
+            data: {
+              id: "id_" + Math.floor(1000 + Math.random() * 9000),
+              status: "active",
+              details: "Custom payload data created via Webhook Generator",
+            },
+          },
+        },
+      };
+
+      function loadTemplate(key) {
+        document
+          .querySelectorAll(".provider-pill")
+          .forEach((btn) => btn.classList.remove("active"));
+        event.target.classList.add("active");
+
+        const tmpl = TEMPLATES[key];
+        if (!tmpl) return;
+
+        document.getElementById("gen-method").value = tmpl.method;
+        document.getElementById("gen-path").value = tmpl.path;
+        document.getElementById("gen-auth-type").value = tmpl.authType;
+
+        if (tmpl.hmacHeader)
+          document.getElementById("gen-hmac-header").value = tmpl.hmacHeader;
+        if (tmpl.hmacSecret)
+          document.getElementById("gen-hmac-secret").value = tmpl.hmacSecret;
+        if (tmpl.bearerToken)
+          document.getElementById("gen-bearer-token").value = tmpl.bearerToken;
+        if (tmpl.apiKeyName)
+          document.getElementById("gen-api-key-name").value = tmpl.apiKeyName;
+        if (tmpl.apiKeyValue)
+          document.getElementById("gen-api-key-val").value = tmpl.apiKeyValue;
+
+        document.getElementById("gen-extra-headers").value = JSON.stringify(
+          tmpl.headers || { "Content-Type": "application/json" },
+        );
+        document.getElementById("gen-payload").value = JSON.stringify(
+          tmpl.payload,
+          null,
+          2,
+        );
+
+        updateAuthFields();
+        updateUrlPreview();
+      }
+
+      function handleStatusChange() {
+        const val = document.getElementById("gen-status-select").value;
+        const customEl = document.getElementById("gen-status-custom");
+        customEl.style.display = val === "custom" ? "block" : "none";
+        updateUrlPreview();
+      }
+
+      function handleDelayChange() {
+        const val = document.getElementById("gen-delay-select").value;
+        const customEl = document.getElementById("gen-delay-custom");
+        customEl.style.display = val === "custom" ? "block" : "none";
+        updateUrlPreview();
+      }
+
+      function getSelectedStatus() {
+        const sel = document.getElementById("gen-status-select").value;
+        if (sel === "custom") {
+          const val = parseInt(
+            document.getElementById("gen-status-custom").value,
+            10,
+          );
+          return !isNaN(val) && val >= 100 && val <= 599 ? val : 200;
         }
-      },
-      slack: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'bearer',
-        bearerToken: 'xoxb-your-slack-bot-token',
-        headers: { 'Content-Type': 'application/json' },
-        payload: {
-          type: 'event_callback',
-          event: {
-            type: 'message',
-            channel: 'C01234567',
-            user: 'U01234567',
-            text: 'Hello from automated Webhook Generator! 🚀',
-            ts: '' + (Date.now() / 1000)
-          }
+        return parseInt(sel, 10) || 200;
+      }
+
+      function getSelectedDelay() {
+        const sel = document.getElementById("gen-delay-select").value;
+        if (sel === "custom") {
+          const val = parseFloat(
+            document.getElementById("gen-delay-custom").value,
+          );
+          return !isNaN(val) && val > 0 ? val : 0;
         }
-      },
-      twilio: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'apiKey',
-        apiKeyName: 'X-Twilio-Signature',
-        apiKeyValue: 'TwilioSignature123==',
-        headers: { 'Content-Type': 'application/json' },
-        payload: {
-          MessageSid: 'SM' + Math.random().toString(36).substring(2, 15),
-          From: '+15551234567',
-          To: '+15559876543',
-          Body: 'Your verification code is 482910',
-          NumMedia: '0'
-        }
-      },
-      custom: {
-        method: 'POST',
-        path: '/webhook',
-        authType: 'bearer',
-        bearerToken: 'bearer_sec_' + Math.random().toString(36).substring(2, 10),
-        headers: { 'Content-Type': 'application/json' },
-        payload: {
-          event: 'custom.event_triggered',
-          timestamp: new Date().toISOString(),
-          data: {
-            id: 'id_' + Math.floor(1000 + Math.random() * 9000),
-            status: 'active',
-            details: 'Custom payload data created via Webhook Generator'
-          }
-        }
-      }
-    };
-
-    function loadTemplate(key) {
-      document.querySelectorAll('.provider-pill').forEach(btn => btn.classList.remove('active'));
-      event.target.classList.add('active');
-
-      const tmpl = TEMPLATES[key];
-      if (!tmpl) return;
-
-      document.getElementById('gen-method').value = tmpl.method;
-      document.getElementById('gen-path').value = tmpl.path;
-      document.getElementById('gen-auth-type').value = tmpl.authType;
-      
-      if (tmpl.hmacHeader) document.getElementById('gen-hmac-header').value = tmpl.hmacHeader;
-      if (tmpl.hmacSecret) document.getElementById('gen-hmac-secret').value = tmpl.hmacSecret;
-      if (tmpl.bearerToken) document.getElementById('gen-bearer-token').value = tmpl.bearerToken;
-      if (tmpl.apiKeyName) document.getElementById('gen-api-key-name').value = tmpl.apiKeyName;
-      if (tmpl.apiKeyValue) document.getElementById('gen-api-key-val').value = tmpl.apiKeyValue;
-      
-      document.getElementById('gen-extra-headers').value = JSON.stringify(tmpl.headers || { 'Content-Type': 'application/json' });
-      document.getElementById('gen-payload').value = JSON.stringify(tmpl.payload, null, 2);
-
-      updateAuthFields();
-      updateUrlPreview();
-    }
-
-    function handleStatusChange() {
-      const val = document.getElementById('gen-status-select').value;
-      const customEl = document.getElementById('gen-status-custom');
-      customEl.style.display = val === 'custom' ? 'block' : 'none';
-      updateUrlPreview();
-    }
-
-    function handleDelayChange() {
-      const val = document.getElementById('gen-delay-select').value;
-      const customEl = document.getElementById('gen-delay-custom');
-      customEl.style.display = val === 'custom' ? 'block' : 'none';
-      updateUrlPreview();
-    }
-
-    function getSelectedStatus() {
-      const sel = document.getElementById('gen-status-select').value;
-      if (sel === 'custom') {
-        const val = parseInt(document.getElementById('gen-status-custom').value, 10);
-        return (!isNaN(val) && val >= 100 && val <= 599) ? val : 200;
-      }
-      return parseInt(sel, 10) || 200;
-    }
-
-    function getSelectedDelay() {
-      const sel = document.getElementById('gen-delay-select').value;
-      if (sel === 'custom') {
-        const val = parseFloat(document.getElementById('gen-delay-custom').value);
-        return (!isNaN(val) && val > 0) ? val : 0;
-      }
-      return parseFloat(sel) || 0;
-    }
-
-    function updateUrlPreview() {
-      const basePath = document.getElementById('gen-path').value.trim() || '/webhook';
-      const status = getSelectedStatus();
-      const delay = getSelectedDelay();
-
-      const urlObj = new URL(basePath.startsWith('/') ? basePath : '/' + basePath, baseHttpsOrigin);
-      if (status !== 200) {
-        urlObj.searchParams.set('status', status);
-      } else {
-        urlObj.searchParams.delete('status');
+        return parseFloat(sel) || 0;
       }
 
-      if (delay > 0) {
-        urlObj.searchParams.set('delay', delay);
-      } else {
-        urlObj.searchParams.delete('delay');
-      }
+      function updateUrlPreview() {
+        const basePath =
+          document.getElementById("gen-path").value.trim() || "/webhook";
+        const status = getSelectedStatus();
+        const delay = getSelectedDelay();
 
-      const fullHttpsUrl = enforceHttpsUrl(urlObj.toString());
-      document.getElementById('preview-target-url').textContent = fullHttpsUrl;
-
-      const pill = document.getElementById('preview-status-pill');
-      pill.textContent = `Status: ${status} | Delay: ${delay}s`;
-      pill.style.color = status >= 400 ? 'var(--red)' : (delay > 0 ? 'var(--yellow)' : 'var(--green)');
-    }
-
-    function updateAuthFields() {
-      const type = document.getElementById('gen-auth-type').value;
-      document.getElementById('auth-box-bearer').style.display = type === 'bearer' ? 'block' : 'none';
-      document.getElementById('auth-box-hmac').style.display = type === 'hmac' ? 'block' : 'none';
-      document.getElementById('auth-box-apikey').style.display = type === 'apiKey' ? 'block' : 'none';
-      document.getElementById('auth-box-basic').style.display = type === 'basic' ? 'block' : 'none';
-    }
-
-    function formatJsonPayload() {
-      const el = document.getElementById('gen-payload');
-      try {
-        const parsed = JSON.parse(el.value);
-        el.value = JSON.stringify(parsed, null, 2);
-        showToast('JSON Formatted!');
-      } catch (err) {
-        alert('Invalid JSON: ' + err.message);
-      }
-    }
-
-    function randomizePayload() {
-      const el = document.getElementById('gen-payload');
-      try {
-        const parsed = JSON.parse(el.value);
-        if (parsed.created) parsed.created = Math.floor(Date.now() / 1000);
-        if (parsed.timestamp) parsed.timestamp = new Date().toISOString();
-        if (parsed.id) parsed.id = parsed.id.substring(0, 4) + '_' + Math.random().toString(36).substring(2, 10);
-        if (parsed.data && parsed.data.object && parsed.data.object.amount) {
-          parsed.data.object.amount = Math.floor(1000 + Math.random() * 9000);
-        }
-        el.value = JSON.stringify(parsed, null, 2);
-        showToast('Randomized payload data!');
-      } catch {
-        showToast('Could not auto-randomize payload');
-      }
-    }
-
-    async function computeHmacSha256Hex(secret, message) {
-      const enc = new TextEncoder();
-      const key = await crypto.subtle.importKey(
-        'raw',
-        enc.encode(secret),
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['sign']
-      );
-      const sigBuffer = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-      return Array.from(new Uint8Array(sigBuffer))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
-
-    async function buildGeneratedRequest() {
-      const method = document.getElementById('gen-method').value;
-      const basePath = document.getElementById('gen-path').value.trim() || '/webhook';
-      const authType = document.getElementById('gen-auth-type').value;
-      const payloadBody = document.getElementById('gen-payload').value;
-
-      const status = getSelectedStatus();
-      const delay = getSelectedDelay();
-
-      let headers = {};
-      try {
-        headers = JSON.parse(document.getElementById('gen-extra-headers').value || '{}');
-      } catch {
-        headers = { 'Content-Type': 'application/json' };
-      }
-
-      if (authType === 'bearer') {
-        headers['Authorization'] = 'Bearer ' + document.getElementById('gen-bearer-token').value.trim();
-      } else if (authType === 'basic') {
-        const u = document.getElementById('gen-basic-user').value;
-        const p = document.getElementById('gen-basic-pass').value;
-        headers['Authorization'] = 'Basic ' + btoa(u + ':' + p);
-      } else if (authType === 'apiKey') {
-        const k = document.getElementById('gen-api-key-name').value.trim();
-        const v = document.getElementById('gen-api-key-val').value.trim();
-        if (k) headers[k] = v;
-      } else if (authType === 'hmac') {
-        const hName = document.getElementById('gen-hmac-header').value.trim() || 'X-Signature';
-        const secret = document.getElementById('gen-hmac-secret').value;
-        const hash = await computeHmacSha256Hex(secret, payloadBody);
-        headers[hName] = 'sha256=' + hash;
-      }
-
-      const urlObj = new URL(basePath.startsWith('/') ? basePath : '/' + basePath, baseHttpsOrigin);
-      if (status !== 200) {
-        urlObj.searchParams.set('status', status);
-      }
-      if (delay > 0) {
-        urlObj.searchParams.set('delay', delay);
-      }
-
-      const finalHttpsUrl = enforceHttpsUrl(urlObj.toString());
-
-      return { method, url: finalHttpsUrl, headers, body: payloadBody, status, delay };
-    }
-
-    async function dispatchGeneratedWebhook() {
-      const resMsg = document.getElementById('gen-dispatch-result');
-      const btn = document.getElementById('btn-dispatch');
-      
-      try {
-        const req = await buildGeneratedRequest();
-        
-        if (req.delay > 0) {
-          resMsg.textContent = `⏳ Waiting for response (${req.delay}s delay simulation)...`;
-          resMsg.style.color = 'var(--yellow)';
-          btn.disabled = true;
-          btn.style.opacity = '0.7';
+        const urlObj = new URL(
+          basePath.startsWith("/") ? basePath : "/" + basePath,
+          baseHttpsOrigin,
+        );
+        if (status !== 200) {
+          urlObj.searchParams.set("status", status);
         } else {
-          resMsg.textContent = 'Sending...';
-          resMsg.style.color = 'var(--accent)';
+          urlObj.searchParams.delete("status");
         }
 
-        const startTime = performance.now();
+        if (delay > 0) {
+          urlObj.searchParams.set("delay", delay);
+        } else {
+          urlObj.searchParams.delete("delay");
+        }
 
-        const fetchOptions = {
-          method: req.method,
-          headers: req.headers
+        const fullHttpsUrl = enforceHttpsUrl(urlObj.toString());
+        document.getElementById("preview-target-url").textContent =
+          fullHttpsUrl;
+
+        const pill = document.getElementById("preview-status-pill");
+        pill.textContent = `Status: ${status} | Delay: ${delay}s`;
+        pill.style.color =
+          status >= 400
+            ? "var(--red)"
+            : delay > 0
+              ? "var(--yellow)"
+              : "var(--green)";
+      }
+
+      function updateAuthFields() {
+        const type = document.getElementById("gen-auth-type").value;
+        document.getElementById("auth-box-bearer").style.display =
+          type === "bearer" ? "block" : "none";
+        document.getElementById("auth-box-hmac").style.display =
+          type === "hmac" ? "block" : "none";
+        document.getElementById("auth-box-apikey").style.display =
+          type === "apiKey" ? "block" : "none";
+        document.getElementById("auth-box-basic").style.display =
+          type === "basic" ? "block" : "none";
+      }
+
+      function formatJsonPayload() {
+        const el = document.getElementById("gen-payload");
+        try {
+          const parsed = JSON.parse(el.value);
+          el.value = JSON.stringify(parsed, null, 2);
+          showToast("JSON Formatted!");
+        } catch (err) {
+          alert("Invalid JSON: " + err.message);
+        }
+      }
+
+      function randomizePayload() {
+        const el = document.getElementById("gen-payload");
+        try {
+          const parsed = JSON.parse(el.value);
+          if (parsed.created) parsed.created = Math.floor(Date.now() / 1000);
+          if (parsed.timestamp) parsed.timestamp = new Date().toISOString();
+          if (parsed.id)
+            parsed.id =
+              parsed.id.substring(0, 4) +
+              "_" +
+              Math.random().toString(36).substring(2, 10);
+          if (parsed.data && parsed.data.object && parsed.data.object.amount) {
+            parsed.data.object.amount = Math.floor(1000 + Math.random() * 9000);
+          }
+          el.value = JSON.stringify(parsed, null, 2);
+          showToast("Randomized payload data!");
+        } catch {
+          showToast("Could not auto-randomize payload");
+        }
+      }
+
+      async function computeHmacSha256Hex(secret, message) {
+        const enc = new TextEncoder();
+        const key = await crypto.subtle.importKey(
+          "raw",
+          enc.encode(secret),
+          { name: "HMAC", hash: "SHA-256" },
+          false,
+          ["sign"],
+        );
+        const sigBuffer = await crypto.subtle.sign(
+          "HMAC",
+          key,
+          enc.encode(message),
+        );
+        return Array.from(new Uint8Array(sigBuffer))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      async function buildGeneratedRequest() {
+        const method = document.getElementById("gen-method").value;
+        const basePath =
+          document.getElementById("gen-path").value.trim() || "/webhook";
+        const authType = document.getElementById("gen-auth-type").value;
+        const payloadBody = document.getElementById("gen-payload").value;
+
+        const status = getSelectedStatus();
+        const delay = getSelectedDelay();
+
+        let headers = {};
+        try {
+          headers = JSON.parse(
+            document.getElementById("gen-extra-headers").value || "{}",
+          );
+        } catch {
+          headers = { "Content-Type": "application/json" };
+        }
+
+        if (authType === "bearer") {
+          headers["Authorization"] =
+            "Bearer " +
+            document.getElementById("gen-bearer-token").value.trim();
+        } else if (authType === "basic") {
+          const u = document.getElementById("gen-basic-user").value;
+          const p = document.getElementById("gen-basic-pass").value;
+          headers["Authorization"] = "Basic " + btoa(u + ":" + p);
+        } else if (authType === "apiKey") {
+          const k = document.getElementById("gen-api-key-name").value.trim();
+          const v = document.getElementById("gen-api-key-val").value.trim();
+          if (k) headers[k] = v;
+        } else if (authType === "hmac") {
+          const hName =
+            document.getElementById("gen-hmac-header").value.trim() ||
+            "X-Signature";
+          const secret = document.getElementById("gen-hmac-secret").value;
+          const hash = await computeHmacSha256Hex(secret, payloadBody);
+          headers[hName] = "sha256=" + hash;
+        }
+
+        const urlObj = new URL(
+          basePath.startsWith("/") ? basePath : "/" + basePath,
+          baseHttpsOrigin,
+        );
+        if (status !== 200) {
+          urlObj.searchParams.set("status", status);
+        }
+        if (delay > 0) {
+          urlObj.searchParams.set("delay", delay);
+        }
+
+        const finalHttpsUrl = enforceHttpsUrl(urlObj.toString());
+
+        return {
+          method,
+          url: finalHttpsUrl,
+          headers,
+          body: payloadBody,
+          status,
+          delay,
         };
-        if (req.method !== 'GET') {
-          fetchOptions.body = req.body;
-        }
-
-        const res = await fetch(req.url, fetchOptions);
-        const data = await res.json();
-        const elapsedSec = ((performance.now() - startTime) / 1000).toFixed(2);
-
-        btn.disabled = false;
-        btn.style.opacity = '1';
-
-        const statusColor = res.status >= 400 ? 'var(--red)' : 'var(--green)';
-        resMsg.style.color = statusColor;
-        resMsg.textContent = `Received HTTP ${res.status} (${elapsedSec}s)`;
-        showToast(`Webhook executed! Status: ${res.status}`);
-        
-        setTimeout(() => {
-          switchTab('inspector');
-          resMsg.textContent = '';
-        }, 900);
-      } catch (err) {
-        btn.disabled = false;
-        btn.style.opacity = '1';
-        resMsg.style.color = 'var(--red)';
-        resMsg.textContent = '❌ ' + err.message;
-        alert('Dispatch error: ' + err.message);
       }
-    }
 
-    async function copyGeneratedCurl() {
-      const req = await buildGeneratedRequest();
-      let curl = 'curl -X ' + req.method + ' "' + req.url + '"';
-      for (const [k, v] of Object.entries(req.headers)) {
-        curl += ' \\\n  -H "' + k + ': ' + v + '"';
-      }
-      if (req.method !== 'GET' && req.body) {
-        curl += ' \\\n  -d \'' + req.body.replace(/'/g, "'\\''") + '\'';
-      }
-      navigator.clipboard.writeText(curl);
-      showToast('HTTPS cURL command copied!');
-    }
+      async function dispatchGeneratedWebhook() {
+        const resMsg = document.getElementById("gen-dispatch-result");
+        const btn = document.getElementById("btn-dispatch");
 
-    function initSSE() {
-      if (window.evtSource) {
-        window.evtSource.close();
-      }
-      const evtSource = new EventSource('/api/events');
-      window.evtSource = evtSource;
-
-      evtSource.onmessage = (e) => {
         try {
-          if (e.data && e.data.trim()) {
-            const data = JSON.parse(e.data);
-            handleIncomingRequest(data, true);
+          const req = await buildGeneratedRequest();
+
+          if (req.delay > 0) {
+            resMsg.textContent = `⏳ Waiting for response (${req.delay}s delay simulation)...`;
+            resMsg.style.color = "var(--yellow)";
+            btn.disabled = true;
+            btn.style.opacity = "0.7";
+          } else {
+            resMsg.textContent = "Sending...";
+            resMsg.style.color = "var(--accent)";
           }
-        } catch (err) {}
-      };
 
-      evtSource.addEventListener('request', (e) => {
-        try {
-          if (e.data && e.data.trim()) {
-            const data = JSON.parse(e.data);
-            handleIncomingRequest(data, true);
+          const startTime = performance.now();
+
+          const fetchOptions = {
+            method: req.method,
+            headers: req.headers,
+          };
+          if (req.method !== "GET") {
+            fetchOptions.body = req.body;
           }
-        } catch (err) {}
-      });
 
-      evtSource.onerror = () => {
-        document.getElementById('connection-status').textContent = 'Reconnecting...';
-        document.querySelector('.status-dot').style.background = 'var(--yellow)';
-      };
-
-      evtSource.onopen = () => {
-        document.getElementById('connection-status').textContent = 'Live';
-        document.querySelector('.status-dot').style.background = 'var(--green)';
-      };
-    }
-
-    function startBackgroundPolling() {
-      setInterval(async () => {
-        try {
-          const res = await fetch('/api/requests');
-          if (!res.ok) return;
+          const res = await fetch(req.url, fetchOptions);
           const data = await res.json();
-          if (Array.isArray(data)) {
-            let hasNew = false;
-            for (const item of data) {
-              if (!capturedRequests.some(r => r.id === item.id)) {
-                capturedRequests.unshift(item);
-                hasNew = true;
+          const elapsedSec = ((performance.now() - startTime) / 1000).toFixed(
+            2,
+          );
+
+          btn.disabled = false;
+          btn.style.opacity = "1";
+
+          const statusColor = res.status >= 400 ? "var(--red)" : "var(--green)";
+          resMsg.style.color = statusColor;
+          resMsg.textContent = `Received HTTP ${res.status} (${elapsedSec}s)`;
+          showToast(`Webhook executed! Status: ${res.status}`);
+
+          setTimeout(() => {
+            switchTab("inspector");
+            resMsg.textContent = "";
+          }, 900);
+        } catch (err) {
+          btn.disabled = false;
+          btn.style.opacity = "1";
+          resMsg.style.color = "var(--red)";
+          resMsg.textContent = "❌ " + err.message;
+          alert("Dispatch error: " + err.message);
+        }
+      }
+
+      async function copyGeneratedCurl() {
+        const req = await buildGeneratedRequest();
+        let curl = "curl -X " + req.method + ' "' + req.url + '"';
+        for (const [k, v] of Object.entries(req.headers)) {
+          curl += ' \\\n  -H "' + k + ": " + v + '"';
+        }
+        if (req.method !== "GET" && req.body) {
+          curl += " \\\n  -d '" + req.body.replace(/'/g, "'\\''") + "'";
+        }
+        navigator.clipboard.writeText(curl);
+        showToast("HTTPS cURL command copied!");
+      }
+
+      function initSSE() {
+        if (window.evtSource) {
+          window.evtSource.close();
+        }
+        const evtSource = new EventSource("/api/events");
+        window.evtSource = evtSource;
+
+        evtSource.onmessage = (e) => {
+          try {
+            if (e.data && e.data.trim()) {
+              const data = JSON.parse(e.data);
+              handleIncomingRequest(data, true);
+            }
+          } catch (err) {}
+        };
+
+        evtSource.addEventListener("request", (e) => {
+          try {
+            if (e.data && e.data.trim()) {
+              const data = JSON.parse(e.data);
+              handleIncomingRequest(data, true);
+            }
+          } catch (err) {}
+        });
+
+        evtSource.onerror = () => {
+          document.getElementById("connection-status").textContent =
+            "Reconnecting...";
+          document.querySelector(".status-dot").style.background =
+            "var(--yellow)";
+        };
+
+        evtSource.onopen = () => {
+          document.getElementById("connection-status").textContent = "Live";
+          document.querySelector(".status-dot").style.background =
+            "var(--green)";
+        };
+      }
+
+      function startBackgroundPolling() {
+        setInterval(async () => {
+          try {
+            const res = await fetch("/api/requests");
+            if (!res.ok) return;
+            const data = await res.json();
+            if (Array.isArray(data)) {
+              let hasNew = false;
+              for (const item of data) {
+                if (!capturedRequests.some((r) => r.id === item.id)) {
+                  capturedRequests.unshift(item);
+                  hasNew = true;
+                }
+              }
+              if (hasNew) {
+                if (capturedRequests.length > 100)
+                  capturedRequests.length = 100;
+                if (!selectedId && capturedRequests.length > 0)
+                  selectedId = capturedRequests[0].id;
+                renderSidebar();
+                renderDetail();
               }
             }
-            if (hasNew) {
-              if (capturedRequests.length > 100) capturedRequests.length = 100;
-              if (!selectedId && capturedRequests.length > 0) selectedId = capturedRequests[0].id;
-              renderSidebar();
-              renderDetail();
-            }
-          }
-        } catch {}
-      }, 2500);
-    }
-
-    async function loadInitial() {
-      try {
-        const infoRes = await fetch('/api/info');
-        const infoData = await infoRes.json();
-        if (infoData.publicUrl) {
-          baseHttpsOrigin = enforceHttpsUrl(infoData.publicUrl);
-        } else {
-          baseHttpsOrigin = enforceHttpsUrl('https://' + window.location.host);
-        }
-      } catch {
-        baseHttpsOrigin = enforceHttpsUrl('https://' + window.location.host);
+          } catch {}
+        }, 2500);
       }
 
-      document.getElementById('endpoint-url').textContent = baseHttpsOrigin + '/webhook';
-      updateUrlPreview();
+      async function loadInitial() {
+        try {
+          const infoRes = await fetch("/api/info");
+          const infoData = await infoRes.json();
+          if (infoData.publicUrl) {
+            baseHttpsOrigin = enforceHttpsUrl(infoData.publicUrl);
+          } else {
+            baseHttpsOrigin = enforceHttpsUrl(
+              "https://" + window.location.host,
+            );
+          }
+        } catch {
+          baseHttpsOrigin = enforceHttpsUrl("https://" + window.location.host);
+        }
 
-      try {
-        const res = await fetch('/api/requests');
-        const data = await res.json();
-        capturedRequests = Array.isArray(data) ? data : [];
-        if (capturedRequests.length > 0) selectedId = capturedRequests[0].id;
-        renderSidebar();
-        renderDetail();
-      } catch {}
+        document.getElementById("endpoint-url").textContent =
+          baseHttpsOrigin + "/webhook";
+        updateUrlPreview();
 
-      initSSE();
-      startBackgroundPolling();
-      loadTemplate('stripe');
-    }
+        try {
+          const res = await fetch("/api/requests");
+          const data = await res.json();
+          capturedRequests = Array.isArray(data) ? data : [];
+          if (capturedRequests.length > 0) selectedId = capturedRequests[0].id;
+          renderSidebar();
+          renderDetail();
+        } catch {}
 
-    loadInitial();
-  </script>
-</body>
+        initSSE();
+        startBackgroundPolling();
+        loadTemplate("stripe");
+      }
+
+      loadInitial();
+    </script>
+  </body>
 </html>
