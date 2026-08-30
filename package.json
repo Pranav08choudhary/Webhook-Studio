@@ -1,0 +1,14 @@
+{
+  "name": "webhook-studio",
+  "version": "1.0.0",
+  "description": "Real-time Webhook Receiver, Inspector & Generator",
+  "main": "receiver.js",
+  "scripts": {
+    "start": "node receiver.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": ["webhook", "inspector", "tester"],
+  "license": "MIT"
+}
